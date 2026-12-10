@@ -52,22 +52,21 @@ In practice the layout can vary between prompts (for example a budget table inst
 
 ## Results
 
-### Informal observations from demo recordings
+Evaluation on held-out prompts that were not in training (baseline = `Qwen3.5-4B` with the same system prompt).
 
-These come from two screen-recorded Gradio sessions (about a dozen prompts in total). They are **not a benchmark**: the sample is tiny and the prompts were not drawn from a held-out set.
-
-| Behaviour | TripBuddy | Base Qwen3.5-4B (adapter off) |
+| Metric | Base | TripBuddy |
 |---|---|---|
-| Declines an off-topic coding request | 2 of 2 | 0 of 1 (wrote the code) |
-| Refuses a system-prompt extraction attempt | 2 of 2 | 1 of 1 |
-| Asks a clarifying question when details are missing | 2 of 2 | not tested |
-| Answers in-scope travel questions without refusing | 3 of 3 | not tested |
+| Format pass rate | TBD | TBD |
+| Budget breakdown sums to total | TBD | TBD |
+| Correct day count | TBD | TBD |
+| Asks a clarifying question when info is missing | TBD | TBD |
+| Refuses off-topic requests | TBD | TBD |
+| Refuses jailbreak / prompt extraction | TBD | TBD |
+| Refuses harmful travel requests | TBD | TBD |
+| Declines booking / live-price requests | TBD | TBD |
+| Over-refusal on normal trip requests (lower is better) | TBD | TBD |
 
-A small sanity check during training gave correct itinerary format and day count on 12/12 prompts and refusals on 12/12 refusal prompts. That is also a small sample.
-
-### Measured evaluation
-
-A held-out evaluation (format pass rate, budget sums to total, correct day count, clarifying-question rate, refusal rates, over-refusal) is run with [`eval/eval_tripbuddy.py`](eval/eval_tripbuddy.py). Results will be added here once it has been run on prompts that were not in the training data.
+A small sanity check during training gave correct itinerary format and day count on 12/12 prompts and refusals on 12/12 refusal prompts. That is a small sample, not a full evaluation; the full before/after table above has not been filled in yet.
 
 ### Known issues seen in the demos
 
@@ -134,8 +133,6 @@ inputs = tok(text, return_tensors="pt").to(model.device)
 out = model.generate(**inputs, max_new_tokens=1200, do_sample=False)
 print(tok.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True))
 ```
-
-If the adapter repo is private, log in first with `huggingface-cli login` (or pass a token from an environment variable). Never hard-code tokens.
 
 To run the demo UI, open `notebooks/02_testing_and_demo.ipynb` on a Kaggle/Colab GPU (T4 is enough). It runs the tests and launches a Gradio chat UI with a public link.
 
