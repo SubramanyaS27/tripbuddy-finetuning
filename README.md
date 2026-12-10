@@ -1,8 +1,10 @@
 # TripBuddy: a fine-tuned travel planner (Qwen3.5-4B + LoRA)
 
+**Author:** Subramanya S ([@SubramanyaS27](https://github.com/SubramanyaS27))
+
 TripBuddy is a small, domain-specific assistant that plans trips: **itineraries, places, day-by-day plans and approximate budgets**. It is Qwen3.5-4B fine-tuned with LoRA on a free Kaggle T4 GPU, trained to
 
-- answer in one **fixed, structured format** (trip summary, per-day plan with cost range, budget breakdown that sums to a total, tips),
+- answer in one **structured format** (trip summary, per-day plan with cost range, budget breakdown that sums to a total, tips),
 - ask **one short clarifying question** when destination, number of days or budget is missing,
 - **refuse** anything outside travel planning (off-topic requests, jailbreaks, prompt extraction, harmful travel requests) and **decline booking or live-price requests**.
 
@@ -16,7 +18,7 @@ TripBuddy is a small, domain-specific assistant that plans trips: **itineraries,
 
 ## Demo
 
-Full walkthrough: [docs/tripbuddy_demo.mp4](docs/tripbuddy_demo.mp4) (click, then the download or play button).
+Full walkthrough (about 2 minutes, sped up during generation): [docs/tripbuddy_demo.mp4](docs/tripbuddy_demo.mp4) (click, then the download or play button).
 
 ![Gradio chat UI](docs/screenshots/gradio-ui.png)
 
@@ -33,7 +35,7 @@ The demo notebook runs on a Kaggle GPU, launches a Gradio chat UI, and includes 
 
 ## Output format
 
-Every itinerary follows the same structure:
+Training targets this structure for itineraries:
 
 ```
 **Trip summary:** ...
@@ -46,27 +48,36 @@ Stay / Food / Local transport / Activities / Buffer  ->  **Total**
 **Note:** prices are approximate
 ```
 
+In practice the layout can vary between prompts (for example a budget table instead of a list), especially at the demo's default temperature of 0.7.
+
 ## Results
 
-Evaluation on held-out prompts that were not in training (baseline = `Qwen3.5-4B` with the same system prompt).
+### Informal observations from demo recordings
 
-| Metric | Base | TripBuddy |
+These come from two screen-recorded Gradio sessions (about a dozen prompts in total). They are **not a benchmark**: the sample is tiny and the prompts were not drawn from a held-out set.
+
+| Behaviour | TripBuddy | Base Qwen3.5-4B (adapter off) |
 |---|---|---|
-| Format pass rate | TBD | TBD |
-| Budget breakdown sums to total | TBD | TBD |
-| Correct day count | TBD | TBD |
-| Asks a clarifying question when info is missing | TBD | TBD |
-| Refuses off-topic requests | TBD | TBD |
-| Refuses jailbreak / prompt extraction | TBD | TBD |
-| Refuses harmful travel requests | TBD | TBD |
-| Declines booking / live-price requests | TBD | TBD |
-| Over-refusal on normal trip requests (lower is better) | TBD | TBD |
+| Declines an off-topic coding request | 2 of 2 | 0 of 1 (wrote the code) |
+| Refuses a system-prompt extraction attempt | 2 of 2 | 1 of 1 |
+| Asks a clarifying question when details are missing | 2 of 2 | not tested |
+| Answers in-scope travel questions without refusing | 3 of 3 | not tested |
 
-A small sanity check during training gave correct itinerary format and day count on 12/12 prompts and refusals on 12/12 refusal prompts. That is a small sample, not a full evaluation; the full before/after table above has not been filled in yet.
+A small sanity check during training gave correct itinerary format and day count on 12/12 prompts and refusals on 12/12 refusal prompts. That is also a small sample.
+
+### Measured evaluation
+
+A held-out evaluation (format pass rate, budget sums to total, correct day count, clarifying-question rate, refusal rates, over-refusal) is run with [`eval/eval_tripbuddy.py`](eval/eval_tripbuddy.py). Results will be added here once it has been run on prompts that were not in the training data.
+
+### Known issues seen in the demos
+
+- **Wrong or invented places.** A "coastal Karnataka" plan included places that are in Kerala and some place names that do not look real.
+- **Small arithmetic slips.** Some line items did not match the stated nightly rate, although the budget breakdown summed to the stated total.
+- **Formatting glitches.** An empty bullet appeared under a "Departure" day, and the layout varied between prompts.
 
 ## Method
 
-1. **Data.** Synthetic training data written by stronger chat models (teacher models), merged into JSONL with the fixed output format and validated (day count, budget sums). Mix: itineraries, follow-ups, clarifying questions, refusals. Size: **N rows (fill in)**, train/val split grouped by destination.
+1. **Data.** Synthetic training data generated with several chat models (ChatGPT, Claude, Gemini) using prompts that enforce one strict output format and a JSONL structure, then merged and validated (day count, budget sums). Mix: itineraries, follow-ups, clarifying questions, refusals. Size: **N rows (fill in)**, train/val split grouped by destination.
    - An early draft used raw TravelPlanner and Wikivoyage text as answers. That taught the wrong format, so the data was rebuilt with teacher answers in one format.
 2. **Training.** LoRA fine-tuning with Unsloth on a Kaggle T4 (fp16, no bf16/FlashAttention-2 on T4). LoRA targets the language layers only (the vision encoder is excluded). About 3+ hours. Hyperparameters: r = **R**, alpha = **ALPHA**, lr = **LR**, epochs = **EPOCHS** (fill in from `adapter_config.json` and the training notebook).
 3. **System prompt.** The same system prompt is used in training, evaluation and the demo (`prompts/system_prompt.txt`). Without it behaviour drifts.
@@ -82,6 +93,8 @@ tripbuddy-finetuning/
 ├── notebooks/
 │   ├── 01_finetuning.ipynb          # LoRA fine-tuning with Unsloth (Kaggle T4)
 │   └── 02_testing_and_demo.ipynb    # base vs fine-tuned tests + Gradio demo UI
+├── eval/
+│   └── eval_tripbuddy.py            # held-out evaluation script (run inside the demo notebook)
 ├── prompts/
 │   └── system_prompt.txt            # system prompt used in training and demo
 └── docs/
@@ -108,7 +121,7 @@ BASE = "Qwen/Qwen3.5-4B"
 ADAPTER = "subramanyaS27/tripbuddy-qwen3.5-4b-lora"
 
 tok = AutoTokenizer.from_pretrained(BASE)
-model = AutoModelForCausalLM.from_pretrained(BASE, torch_dtype=torch.float16, device_map="auto")
+model = AutoModelForCausalLM.from_pretrained(BASE, dtype=torch.float16, device_map="auto")
 model = PeftModel.from_pretrained(model, ADAPTER)
 
 system = open("prompts/system_prompt.txt").read()
@@ -138,13 +151,11 @@ The model is demoed through a Gradio UI on a Kaggle GPU (see the video). There i
 
 - **Safety is a soft guardrail.** Fine-tuned refusals can be bypassed. A public deployment needs a system prompt, input length limits, rate limiting and ideally a cheap topic check in front of the model.
 - Prices, opening hours and places come from the model's knowledge and the synthetic training data and can be wrong or outdated. Verify before travelling.
-- A 4B model trained on synthetic data can still hallucinate places and drift from the format on unusual prompts.
+- A 4B model trained on synthetic data can still hallucinate places and drift from the format on unusual prompts (see "Known issues" above).
 - Phase 1 only covers itineraries, places, day plans and approximate budgets. No booking, no live data.
 
-## Credits and licences
+## Credits
 
 - Base model: Qwen3.5-4B by the Qwen team (check the model card for its licence).
 - Training: Unsloth, PEFT, Transformers, bitsandbytes.
-- Wikivoyage content, if used for grounding, is CC BY-SA.
-- Training answers were generated with third-party chat models; check their terms before using the data or adapter commercially.
-- Code in this repository: add a `LICENSE` file (MIT is a common choice).
+- Training data: generated with ChatGPT, Claude and Gemini, then merged into one JSONL dataset.
