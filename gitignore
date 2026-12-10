@@ -1,0 +1,25 @@
+# secrets
+.env
+*.key
+hf_token*
+secrets*
+
+# model artifacts (adapter lives on Hugging Face)
+*.zip
+*.safetensors
+*.bin
+*.gguf
+tripbuddy_lora/
+outputs/
+
+# data (keep only the small sample)
+data/*.jsonl
+!data/sample_train.jsonl
+
+# python / notebooks
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.DS_Store
